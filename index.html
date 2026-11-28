@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#041c3c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fila CPed">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="config.js"></script>
+<title>Fila Cirúrgica CPed</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sticky header with tabs; dense working table (cards on phone); drawer-like dialog for patient detail and forms */
+:root{
+  --bg:#f3f6f7; --surface:#ffffff; --sunk:#e9eef1; --ink:#13222c; --muted:#5a6a75; --line:#d8e0e5;
+  --accent:#0d5b6d; --accent-ink:#ffffff; --accent-soft:#dcecef;
+  --uro:#a4521c; --uro-soft:#f6e6da; --cipe:#3a5ca6; --cipe-soft:#e1e8f6;
+  --warn:#9a6a08; --warn-soft:#fbf0d4; --crit:#b42318; --crit-soft:#fbe3e0; --ok:#26734f; --ok-soft:#dcefe5;
+  --font-ui:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-data:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f171c; --surface:#16222a; --sunk:#1c2b34; --ink:#e3ebef; --muted:#93a4ae; --line:#2a3b45;
+  --accent:#5fb8c9; --accent-ink:#0b1a20; --accent-soft:#16363f;
+  --uro:#e59a63; --uro-soft:#3a2617; --cipe:#8eaaf0; --cipe-soft:#1f2a45;
+  --warn:#e7b84a; --warn-soft:#3a2f12; --crit:#f2867a; --crit-soft:#401c19; --ok:#6fcb9c; --ok-soft:#173528;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f171c; --surface:#16222a; --sunk:#1c2b34; --ink:#e3ebef; --muted:#93a4ae; --line:#2a3b45;
+  --accent:#5fb8c9; --accent-ink:#0b1a20; --accent-soft:#16363f;
+  --uro:#e59a63; --uro-soft:#3a2617; --cipe:#8eaaf0; --cipe-soft:#1f2a45;
+  --warn:#e7b84a; --warn-soft:#3a2f12; --crit:#f2867a; --crit-soft:#401c19; --ok:#6fcb9c; --ok-soft:#173528;
+  color-scheme:dark}
+
+*{box-sizing:border-box}
+html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;font-size:14px}
+[hidden]{display:none!important}
+img{max-width:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-ui);font-size:14px;line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.mono{font-family:var(--font-data);font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.top .row{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-block:12px 0}
+.brand{display:flex;flex-direction:column;gap:2px;margin-right:auto}
+.logo{height:60px;width:auto;border-radius:8px;display:block;flex:none}
+@media (max-width:520px){.logo{height:40px}}
+.brand h1{font-size:17px;margin:0;font-weight:700;letter-spacing:-.01em}
+.brand span{font-size:12px;color:var(--muted)}
+.proto{font-size:11.5px;background:var(--warn-soft);color:var(--warn);padding:4px 9px;border-radius:999px;font-weight:600}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:8px}
+nav.tabs button{background:none;border:0;padding:10px 14px;border-bottom:2px solid transparent;color:var(--muted);font-weight:600;cursor:pointer;white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+nav.tabs .n{font-family:var(--font-data);font-size:11.5px;margin-left:6px;background:var(--sunk);padding:1px 6px;border-radius:6px}
+
+main{padding-block:20px 60px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.seg{display:inline-flex;background:var(--sunk);border-radius:9px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:6px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dot.URO{background:var(--uro)} .dot.CIPE{background:var(--cipe)}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label,.lbl{font-size:11.5px;color:var(--muted);font-weight:600;letter-spacing:.03em;text-transform:uppercase}
+input,select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0;width:100%}
+textarea{min-height:70px;resize:vertical}
+.bar input[type=search]{width:220px;flex:1 1 180px;max-width:320px}
+.bar select{width:auto}
+.spacer{flex:1}
+.btn{border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600;white-space:nowrap}
+.btn:hover{background:var(--sunk)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{color:var(--crit);border-color:color-mix(in srgb,var(--crit) 40%,var(--line))}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:var(--surface)}
+.btn.sm{padding:5px 10px;font-size:13px}
+
+.tablebox{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:left;font-weight:600;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--surface)}
+th button{background:none;border:0;padding:0;cursor:pointer;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit}
+th button[data-active]{color:var(--ink)}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--sunk)}
+tbody tr:last-child td{border-bottom:0}
+td.esp{border-left:3px solid transparent;padding-left:10px}
+tr[data-esp="URO"] td:first-child{box-shadow:inset 3px 0 0 var(--uro)}
+tr[data-esp="CIPE"] td:first-child{box-shadow:inset 3px 0 0 var(--cipe)}
+.proc{font-weight:600}
+.nome{font-weight:600;color:var(--ink)}
+tbody td .proc{font-weight:500}
+.sub{font-size:12px;color:var(--muted)}
+.chip{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.chip.URO{background:var(--uro-soft);color:var(--uro)} .chip.CIPE{background:var(--cipe-soft);color:var(--cipe)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)} .chip.crit{background:var(--crit-soft);color:var(--crit)}
+.chip.ok{background:var(--ok-soft);color:var(--ok)} .chip.neutral{background:var(--sunk);color:var(--muted)}
+.chip.urg{background:var(--crit-soft);color:var(--crit)}
+.chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+.foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;color:var(--muted);font-size:12.5px}
+.linkbtn{background:none;border:0;color:var(--accent);cursor:pointer;font-weight:600;padding:0}
+
+@media (max-width:720px){
+  table,thead,tbody,tr,td{display:block}
+  thead{display:none}
+  .tablebox{background:none;border:0}
+  tbody tr{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px;padding:10px 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+  tbody tr td{border:0;padding:0;background:none!important;box-shadow:none!important}
+  tr[data-esp="URO"]{border-left:4px solid var(--uro)!important} tr[data-esp="CIPE"]{border-left:4px solid var(--cipe)!important}
+  td[data-l]::before{content:attr(data-l);display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+  td.wide{grid-column:1/-1}
+  .bar input[type=search]{max-width:none}
+}
+
+/* reports */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.kpi .v{font-family:var(--font-data);font-size:28px;font-weight:500;letter-spacing:-.02em;margin-top:4px}
+.kpi .v small{font-size:13px;color:var(--muted);margin-left:4px}
+.kpi .d{font-size:12.5px;color:var(--muted);margin-top:2px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;min-width:0}
+.panel h3{margin:0 0 12px;font-size:14px}
+.hbar{display:grid;grid-template-columns:minmax(0,1.5fr) 1fr 34px;gap:10px;align-items:center;margin-bottom:8px;font-size:13px}
+.hbar .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbar .track{background:var(--sunk);height:10px;border-radius:5px;overflow:hidden}
+.hbar .fill{display:block;height:100%;background:var(--accent);border-radius:5px}
+.hbar .fill.URO{background:var(--uro)} .hbar .fill.CIPE{background:var(--cipe)} .hbar .fill.urg{background:var(--crit)}
+.hbar .n{font-family:var(--font-data);text-align:right}
+.period{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:16px}
+.period .field{width:160px}
+
+/* dialog */
+dialog{border:0;padding:0;border-radius:14px;background:var(--surface);color:var(--ink);width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 32px);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(8,18,24,.5)}
+.dh{display:flex;align-items:flex-start;gap:12px;padding:18px 20px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);z-index:1}
+.dh h2{margin:0;font-size:18px;text-wrap:balance}
+.dh .x{margin-left:auto;background:none;border:0;font-size:22px;line-height:1;cursor:pointer;color:var(--muted);padding:2px 6px}
+.db{padding:16px 20px 20px;display:flex;flex-direction:column;gap:16px}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.formgrid .full{grid-column:1/-1}
+@media (max-width:520px){.formgrid{grid-template-columns:1fr}}
+.radios{display:flex;gap:8px;flex-wrap:wrap}
+.radios label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)}
+.radios input{width:auto}
+.hint{font-size:12.5px;color:var(--muted)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px 16px}
+.facts div b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+.timeline{list-style:none;margin:0;padding:0;border-left:2px solid var(--line);margin-left:6px}
+.timeline li{position:relative;padding:0 0 14px 16px}
+.timeline li::before{content:"";position:absolute;left:-7px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--muted)}
+.timeline li.reagendamento::before{border-color:var(--warn)} .timeline li.cancelamento::before{border-color:var(--crit)}
+.timeline li.realizada::before{border-color:var(--ok);background:var(--ok)} .timeline li.inclusao::before{border-color:var(--accent)}
+.timeline .when{font-family:var(--font-data);font-size:12px;color:var(--muted)}
+.timeline .what{font-weight:600}
+.obs{background:var(--sunk);border-radius:8px;padding:10px 12px;white-space:pre-wrap}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:50}
+.err{color:var(--crit);font-size:13px}
+@media (prefers-reduced-motion:no-preference){dialog[open]{animation:pop .16s ease-out}@keyframes pop{from{transform:translateY(8px);opacity:.6}}}
+.login{position:fixed;inset:0;z-index:40;background:var(--bg);display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));overflow:auto}
+.lcard{width:min(400px,100%);background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px 24px;display:flex;flex-direction:column;gap:16px}
+.lcard .logo{height:auto;width:100%;max-width:260px;align-self:center}
+.lcard h2{margin:0;font-size:20px;text-align:center}
+.lcard form{display:flex;flex-direction:column;gap:12px}
+.lcard .btn{width:100%;padding:11px}
+#l_cod{font-family:var(--font-data);font-size:24px;letter-spacing:.35em;text-align:center}
+.inst{background:var(--accent-soft);border-bottom:1px solid var(--line)}
+.inst .wrap{display:flex;align-items:center;gap:10px;padding-block:8px;font-size:13px}
+.inst span{flex:1;min-width:0}
+.inst .x{background:none;border:0;font-size:20px;cursor:pointer;color:var(--muted);padding:0 4px}
+.proto.ok{background:var(--ok-soft);color:var(--ok)}.proto.err{background:var(--crit-soft);color:var(--crit)}.proto.wait{background:var(--sunk);color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="row">
+      <img class="logo" alt="CPed Unicamp · Cirurgia Pediátrica" src="logo.jpg">
+      <div class="brand">
+        <h1>Fila Cirúrgica · Cirurgia Pediátrica</h1>
+        <span>HC/Unicamp · Urologia Pediátrica e CIPE Geral</span>
+      </div>
+      <span class="proto wait" id="sync">Carregando…</span>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="fila" aria-selected="true">Fila de espera<span class="n" id="nFila">0</span></button>
+      <button role="tab" data-tab="realizadas" aria-selected="false">Cirurgias realizadas<span class="n" id="nReal">0</span></button>
+      <button role="tab" data-tab="relatorios" aria-selected="false">Relatórios</button>
+    </nav>
+  </div>
+</header>
+<div class="inst" id="inst" hidden><div class="wrap"><span id="instTxt"></span><button class="btn sm primary" id="instBtn" hidden>Instalar</button><button class="x" id="instX" aria-label="Fechar">×</button></div></div>
+
+<main class="wrap">
+  <section id="v-fila">
+    <div class="bar">
+      <div class="seg" id="segEsp">
+        <button data-esp="" aria-pressed="true">Geral <span class="mono" data-c=""></span></button>
+        <button data-esp="URO" aria-pressed="false"><i class="dot URO"></i>Urologia <span class="mono" data-c="URO"></span></button>
+        <button data-esp="CIPE" aria-pressed="false"><i class="dot CIPE"></i>CIPE Geral <span class="mono" data-c="CIPE"></span></button>
+      </div>
+      <span class="spacer"></span>
+      <button class="btn primary" id="btnNovo">+ Incluir paciente</button>
+    </div>
+    <div class="bar">
+      <input type="search" id="qFila" placeholder="Buscar nome, HC ou procedimento">
+      <select id="fSub" aria-label="Subclassificação"><option value="">Todas as subclassificações</option></select>
+      <select id="fAlerta" aria-label="Alertas">
+        <option value="">Sem filtro de alerta</option>
+        <option value="retorno">Retorno de segurança vencido ou em 30 dias</option>
+        <option value="previsao">Previsão cirúrgica vencida</option>
+        <option value="semprev">Sem previsão definida</option>
+      </select>
+      <select id="sFila" aria-label="Ordenar">
+        <option value="espera">Ordenar: maior tempo de espera</option>
+        <option value="inclusao">Ordenar: inclusão mais recente</option>
+        <option value="idade">Ordenar: idade (menor primeiro)</option>
+        <option value="proc">Ordenar: procedimento (A–Z)</option>
+        <option value="esp">Ordenar: especialidade</option>
+        <option value="retorno">Ordenar: retorno de segurança mais próximo</option>
+        <option value="previsao">Ordenar: previsão mais próxima</option>
+      </select>
+    </div>
+    <div class="tablebox"><table>
+      <thead><tr><th>Paciente</th><th>Idade</th><th>Procedimento</th><th>Inclusão</th><th>Espera</th><th>Previsão</th><th>Retorno seg.</th></tr></thead>
+      <tbody id="tbFila"></tbody>
+    </table></div>
+    <div class="foot"><span id="ftFila"></span><button class="linkbtn" data-copy="fila">Copiar lista para planilha</button></div>
+  </section>
+
+  <section id="v-realizadas" hidden>
+    <div class="bar">
+      <div class="seg" id="segReal">
+        <button data-esp="" aria-pressed="true">Todas</button>
+        <button data-esp="URO" aria-pressed="false"><i class="dot URO"></i>Urologia</button>
+        <button data-esp="CIPE" aria-pressed="false"><i class="dot CIPE"></i>CIPE Geral</button>
+      </div>
+      <span class="spacer"></span>
+      <button class="btn" id="btnUrg">+ Registrar urgência/emergência</button>
+    </div>
+    <div class="bar">
+      <input type="search" id="qReal" placeholder="Buscar nome, HC ou procedimento">
+      <select id="fTipo" aria-label="Tipo"><option value="">Eletivas e urgências</option><option value="eletiva">Somente eletivas</option><option value="urgencia">Somente urgência/emergência</option></select>
+      <div class="field" style="width:150px"><label for="rDe">De</label><input type="date" id="rDe"></div>
+      <div class="field" style="width:150px"><label for="rAte">Até</label><input type="date" id="rAte"></div>
+    </div>
+    <div class="tablebox"><table>
+      <thead><tr><th>Data</th><th>Paciente</th><th>Idade na cirurgia</th><th>Procedimento realizado</th><th>Tipo</th><th>Inclusão na fila</th><th>Espera total</th></tr></thead>
+      <tbody id="tbReal"></tbody>
+    </table></div>
+    <div class="foot"><span id="ftReal"></span><button class="linkbtn" data-copy="real">Copiar lista para planilha</button></div>
+  </section>
+
+  <section id="v-relatorios" hidden>
+    <div class="period">
+      <div class="field"><label for="pDe">Período de</label><input type="date" id="pDe"></div>
+      <div class="field"><label for="pAte">até</label><input type="date" id="pAte"></div>
+      <div class="seg" id="segPer">
+        <button data-m="1" aria-pressed="false">30 dias</button>
+        <button data-m="3" aria-pressed="false">3 meses</button>
+        <button data-m="6" aria-pressed="true">6 meses</button>
+        <button data-m="12" aria-pressed="false">12 meses</button>
+      </div>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid2" id="panels"></div>
+  </section>
+
+  <p class="hint" style="margin-top:28px">Conectado como <b id="who">…</b> · dados salvos na planilha da equipe · <button class="linkbtn" id="btnSync">Atualizar agora</button> · <button class="linkbtn" id="btnSair">Sair</button></p>
+</main>
+
+<dialog id="dlg"></dialog>
+
+<div class="login" id="login" hidden>
+  <div class="lcard">
+    <img class="logo" src="logo.jpg" alt="CPed Unicamp · Cirurgia Pediátrica">
+    <div><h2>Fila Cirúrgica</h2><p class="hint" style="text-align:center;margin:4px 0 0">Cirurgia Pediátrica · HC/Unicamp</p></div>
+    <form id="lf1" novalidate>
+      <div class="field"><label for="l_email">Seu e-mail</label><input id="l_email" type="email" inputmode="email" autocomplete="email" placeholder="nome@exemplo.com" required></div>
+      <button class="btn primary" id="l_b1">Enviar código de acesso</button>
+      <p class="hint" style="margin:0">Você vai receber um código de 6 dígitos no e-mail cadastrado pela coordenação da equipe.</p>
+    </form>
+    <form id="lf2" novalidate hidden>
+      <p style="margin:0">Se <b id="l_para"></b> estiver cadastrado, enviamos um código. Confira também a caixa de spam.</p>
+      <div class="field"><label for="l_cod">Código</label><input id="l_cod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" required></div>
+      <button class="btn primary" id="l_b2">Entrar</button>
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><button type="button" class="linkbtn" id="l_outro">Usar outro e-mail</button><button type="button" class="linkbtn" id="l_reenv">Reenviar código</button></div>
+    </form>
+    <p class="err" id="l_err" hidden style="margin:0"></p>
+  </div>
+</div>
+
+<script>
+(function(){
+let SUBS={URO:['Hipospádia','Genitália feminina','Testículo','Rim-Bexiga','MMC / Prune / Extrofia / Epispádia','Retirada de DJ','Geral CDA'],CIPE:['Substituição esofágica','OEHVP','MFAR','Megacólon','Geral CDC']};
+const ESPN={URO:'Urologia',CIPE:'CIPE Geral'};
+const MOTIVOS=['Falta de vaga / sala cirúrgica','Condição clínica do paciente (ex.: IVAS)','Ausência do paciente','Exames ou avaliação pré-anestésica pendentes','Falta de material / OPME','Prioridade para urgência','Solicitação da família','Outro'];
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const TODAY=iso(new Date());
+const addDays=(n,base)=>{const d=base?parse(base):new Date();d.setDate(d.getDate()+n);return iso(d)};
+const monthsAgo=n=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-n);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+function parse(s){const p=s.split('-').map(Number);return new Date(p[0],p[1]-1,p[2]||1)}
+const days=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const fd=s=>s?s.split('-').reverse().join('/'):'—';
+const ageM=(n,ref)=>{if(!n)return null;const[y,m]=n.split('-').map(Number);const[ry,rm]=(ref||TODAY).split('-').map(Number);return (ry-y)*12+(rm-m)};
+const ageL=mo=>mo==null?'—':mo<24?mo+' m':Math.floor(mo/12)+' a'+(mo%12?' '+(mo%12)+' m':'');
+const waitL=d=>d==null?'—':d<60?d+' d':d<730?Math.floor(d/30.44)+' m':(d/365.25).toFixed(1).replace('.',',')+' a';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+let DB=[];
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+
+const st={tab:'fila',esp:'',espR:'',sort:'espera'};
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
+
+// ---------- tabs
+$$('nav.tabs button').forEach(b=>b.onclick=()=>{st.tab=b.dataset.tab;$$('nav.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  ['fila','realizadas','relatorios'].forEach(t=>$('#v-'+t).hidden=t!==st.tab);render()});
+function segBind(id,key,attr){$$('#'+id+' button').forEach(b=>b.onclick=()=>{st[key]=b.dataset[attr];$$('#'+id+' button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(id==='segEsp')fillSub();render()})}
+segBind('segEsp','esp','esp');segBind('segReal','espR','esp');
+function fillSub(){const list=st.esp?SUBS[st.esp]:[...SUBS.URO,...SUBS.CIPE];const extra=[...new Set(DB.filter(p=>p.status==='fila'&&(!st.esp||p.esp===st.esp)).map(p=>p.sub))].filter(s=>s&&!list.includes(s));
+  $('#fSub').innerHTML='<option value="">Todas as subclassificações</option>'+[...list,...extra].map(s=>`<option>${esc(s)}</option>`).join('')}
+['qFila','fSub','fAlerta','sFila','qReal','fTipo','rDe','rAte'].forEach(id=>$('#'+id).addEventListener('input',render));
+
+// ---------- queue
+function alerts(p){const a=[];
+  if(p.retorno){const d=days(TODAY,p.retorno);if(d<0)a.push(['crit','Retorno vencido há '+(-d)+' d']);else if(d<=30)a.push(['warn','Retorno em '+d+' d'])}
+  if(p.previsao&&p.previsao<TODAY)a.push(['warn','Previsão vencida']);
+  const n=p.hist.filter(h=>h.tipo==='cancelamento'||h.tipo==='reagendamento').length;if(n)a.push(['neutral',n+(n>1?' alterações':' alteração')]);
+  return a}
+function queue(){const q=$('#qFila').value.trim().toLowerCase(),sub=$('#fSub').value,al=$('#fAlerta').value,s=$('#sFila').value;
+  let L=DB.filter(p=>p.status==='fila'&&(!st.esp||p.esp===st.esp));
+  if(q)L=L.filter(p=>norm(p.nome).includes(norm(q))||p.hc.toLowerCase().includes(q)||p.proc.toLowerCase().includes(q)||(p.sub||'').toLowerCase().includes(q));
+  if(sub)L=L.filter(p=>p.sub===sub);
+  if(al==='retorno')L=L.filter(p=>p.retorno&&days(TODAY,p.retorno)<=30);
+  if(al==='previsao')L=L.filter(p=>p.previsao&&p.previsao<TODAY);
+  if(al==='semprev')L=L.filter(p=>!p.previsao);
+  const far='9999-12-31';
+  const cmp={espera:(a,b)=>a.inclusao.localeCompare(b.inclusao),inclusao:(a,b)=>b.inclusao.localeCompare(a.inclusao),idade:(a,b)=>ageM(a.nasc)-ageM(b.nasc),proc:(a,b)=>a.proc.localeCompare(b.proc,'pt'),esp:(a,b)=>a.esp.localeCompare(b.esp)||a.inclusao.localeCompare(b.inclusao),retorno:(a,b)=>(a.retorno||far).localeCompare(b.retorno||far),previsao:(a,b)=>(a.previsao||far).localeCompare(b.previsao||far)}[s];
+  return L.sort(cmp)}
+function renderFila(){const L=queue();
+  $$('#segEsp [data-c]').forEach(e=>e.textContent=DB.filter(p=>p.status==='fila'&&(!e.dataset.c||p.esp===e.dataset.c)).length);
+  $('#tbFila').innerHTML=L.length?L.map(p=>{const w=days(p.inclusao,TODAY);const a=alerts(p);
+    return `<tr data-id="${p.id}" data-esp="${p.esp}" tabindex="0">
+    <td class="wide"><div class="nome">${esc(p.nome||'Sem nome')}</div><div class="sub mono">HC ${esc(p.hc)}</div></td>
+    <td data-l="Idade" class="mono">${ageL(ageM(p.nasc))}</td>
+    <td class="wide"><div class="proc">${esc(p.proc)}</div><div class="chips"><span class="chip ${p.esp}">${ESPN[p.esp]}</span>${p.sub?`<span class="sub">${esc(p.sub)}</span>`:''}</div>${a.length?`<div class="chips">${a.map(x=>`<span class="chip ${x[0]}">${x[1]}</span>`).join('')}</div>`:''}</td>
+    <td data-l="Inclusão" class="mono">${fd(p.inclusao)}</td>
+    <td data-l="Espera" class="mono"><b>${waitL(w)}</b></td>
+    <td data-l="Previsão" class="mono">${fd(p.previsao)}</td>
+    <td data-l="Retorno seg." class="mono">${fd(p.retorno)}</td></tr>`}).join(''):`<tr><td colspan="7" class="empty">${DB.some(p=>p.status==='fila')?'Nenhum paciente encontrado com esses filtros.':'Nenhum paciente na fila ainda. Use “Incluir paciente” para começar.'}</td></tr>`;
+  const ws=L.map(p=>days(p.inclusao,TODAY));
+  $('#ftFila').textContent=L.length?`${L.length} paciente${L.length>1?'s':''} · espera média ${waitL(Math.round(ws.reduce((a,b)=>a+b,0)/ws.length))} · maior espera ${waitL(Math.max(...ws))}`:'';
+}
+
+// ---------- done
+function realList(){const q=$('#qReal').value.trim().toLowerCase(),t=$('#fTipo').value,de=$('#rDe').value,ate=$('#rAte').value;
+  let L=DB.filter(p=>p.status==='realizada'&&(!st.espR||p.esp===st.espR));
+  if(q)L=L.filter(p=>norm(p.nome).includes(norm(q))||p.hc.toLowerCase().includes(q)||p.cirurgia.proc.toLowerCase().includes(q));
+  if(t)L=L.filter(p=>p.tipo===t);if(de)L=L.filter(p=>p.cirurgia.data>=de);if(ate)L=L.filter(p=>p.cirurgia.data<=ate);
+  return L.sort((a,b)=>b.cirurgia.data.localeCompare(a.cirurgia.data))}
+function renderReal(){const L=realList();
+  $('#tbReal').innerHTML=L.length?L.map(p=>`<tr data-id="${p.id}" data-esp="${p.esp}" tabindex="0">
+    <td data-l="Data" class="mono"><b>${fd(p.cirurgia.data)}</b></td>
+    <td class="wide"><div class="nome">${esc(p.nome||'Sem nome')}</div><div class="sub mono">HC ${esc(p.hc)}</div></td>
+    <td data-l="Idade" class="mono">${ageL(ageM(p.nasc,p.cirurgia.data))}</td>
+    <td class="wide"><div class="proc">${esc(p.cirurgia.proc)}</div><div class="chips"><span class="chip ${p.esp}">${ESPN[p.esp]}</span>${p.sub?`<span class="sub">${esc(p.sub)}</span>`:''}</div></td>
+    <td data-l="Tipo">${p.tipo==='urgencia'?'<span class="chip urg">Urgência/emergência</span>':'<span class="chip ok">Eletiva</span>'}</td>
+    <td data-l="Inclusão" class="mono">${fd(p.inclusao)}</td>
+    <td data-l="Espera total" class="mono">${p.inclusao?waitL(days(p.inclusao,p.cirurgia.data)):'—'}</td></tr>`).join(''):`<tr><td colspan="7" class="empty">Nenhuma cirurgia encontrada com esses filtros.</td></tr>`;
+  const u=L.filter(p=>p.tipo==='urgencia').length;
+  $('#ftReal').textContent=L.length?`${L.length} cirurgia${L.length>1?'s':''} · ${L.length-u} eletiva${L.length-u!==1?'s':''} · ${u} urgência${u!==1?'s':''}/emergência${u!==1?'s':''}`:'';
+}
+
+// ---------- reports
+function setPeriod(m){$('#pAte').value=TODAY;const d=new Date();d.setMonth(d.getMonth()-m);$('#pDe').value=iso(d)}
+setPeriod(6);
+$$('#segPer button').forEach(b=>b.onclick=()=>{setPeriod(+b.dataset.m);$$('#segPer button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+['pDe','pAte'].forEach(id=>$('#'+id).addEventListener('input',()=>{$$('#segPer button').forEach(x=>x.setAttribute('aria-pressed',false));render()}));
+function bars(rows,cls){const max=Math.max(1,...rows.map(r=>r[1]));return rows.length?rows.map(r=>`<div class="hbar"><span class="t" title="${esc(r[0])}">${esc(r[0])}</span><span class="track"><span class="fill ${r[2]||cls||''}" style="width:${r[1]/max*100}%"></span></span><span class="n">${r[1]}</span></div>`).join(''):'<p class="hint">Sem registros no período.</p>'}
+function renderRel(){const de=$('#pDe').value||'0000-01-01',ate=$('#pAte').value||'9999-12-31';
+  const fila=DB.filter(p=>p.status==='fila');
+  const R=DB.filter(p=>p.status==='realizada'&&p.cirurgia.data>=de&&p.cirurgia.data<=ate);
+  const El=R.filter(p=>p.tipo==='eletiva'),Ur=R.filter(p=>p.tipo==='urgencia');
+  const waits=El.filter(p=>p.inclusao).map(p=>days(p.inclusao,p.cirurgia.data)).sort((a,b)=>a-b);
+  const mean=waits.length?Math.round(waits.reduce((a,b)=>a+b,0)/waits.length):null;
+  const med=waits.length?waits[Math.floor(waits.length/2)]:null;
+  const H=DB.flatMap(p=>p.hist.map(h=>({...h,esp:p.esp}))).filter(h=>h.data>=de&&h.data<=ate);
+  const canc=H.filter(h=>h.tipo==='cancelamento').length,reag=H.filter(h=>h.tipo==='reagendamento').length;
+  const cntW=fila.map(p=>days(p.inclusao,TODAY));
+  $('#kpis').innerHTML=[
+    ['Aguardando cirurgia',fila.length,'',`${fila.filter(p=>p.esp==='URO').length} Urologia · ${fila.filter(p=>p.esp==='CIPE').length} CIPE Geral`],
+    ['Cirurgias no período',R.length,'',`${El.length} eletivas · ${Ur.length} urgência/emergência`],
+    ['Espera média até a cirurgia',mean==null?'—':waitL(mean),'',med==null?'Eletivas realizadas no período':`Mediana ${waitL(med)} · ${waits.length} eletivas`],
+    ['Cancelamentos',canc,'',`${reag} reagendamentos no período`],
+    ['Maior espera atual',cntW.length?waitL(Math.max(...cntW)):'—','','Paciente mais antigo na fila'],
+  ].map(k=>`<div class="kpi"><div class="lbl">${k[0]}</div><div class="v">${k[1]}</div><div class="d">${k[3]}</div></div>`).join('');
+  const count=(arr,f)=>{const m={};arr.forEach(x=>{const k=f(x);m[k]=(m[k]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1])};
+  const procTop=count(R,p=>p.cirurgia.proc).slice(0,8);
+  const subFila=count(fila,p=>p.sub||'Sem subclassificação').map(([k,v])=>[k,v,fila.find(p=>(p.sub||'Sem subclassificação')===k).esp]);
+  const motivos=count(H.filter(h=>h.motivo),h=>h.motivo);
+  // monthly
+  const months=[];{let d=parse(de.slice(0,7)+'-01');const end=parse(ate.slice(0,7)+'-01');let guard=0;while(d<=end&&guard++<36){months.push(d.getFullYear()+'-'+pad(d.getMonth()+1));d.setMonth(d.getMonth()+1)}}
+  const mn=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  const mRows=months.map(m=>{const r=R.filter(p=>p.cirurgia.data.startsWith(m));return [mn[+m.slice(5)-1]+'/'+m.slice(2,4),r.filter(p=>p.tipo==='eletiva').length,r.filter(p=>p.tipo==='urgencia').length]});
+  const mMax=Math.max(1,...mRows.map(r=>r[1]+r[2]));
+  const monthly=mRows.length?mRows.map(r=>`<div class="hbar"><span class="t mono">${r[0]}</span><span class="track" style="display:flex"><span class="fill" style="width:${r[1]/mMax*100}%;border-radius:5px 0 0 5px"></span><span class="fill urg" style="width:${r[2]/mMax*100}%;border-radius:0 5px 5px 0"></span></span><span class="n">${r[1]+r[2]}</span></div>`).join('')+`<p class="hint" style="margin:8px 0 0"><i class="dot" style="background:var(--accent)"></i> eletivas &nbsp; <i class="dot" style="background:var(--crit)"></i> urgência/emergência</p>`:'';
+  const espR=[['Urologia',R.filter(p=>p.esp==='URO').length,'URO'],['CIPE Geral',R.filter(p=>p.esp==='CIPE').length,'CIPE']];
+  $('#panels').innerHTML=`
+    <div class="panel"><h3>Cirurgias por mês</h3>${monthly}</div>
+    <div class="panel"><h3>Procedimentos mais frequentes no período</h3>${bars(procTop)}</div>
+    <div class="panel"><h3>Fila atual por subclassificação</h3>${bars(subFila)}</div>
+    <div class="panel"><h3>Cirurgias por especialidade no período</h3>${bars(espR)}<h3 style="margin-top:18px">Motivos de cancelamento e reagendamento</h3>${bars(motivos,'urg')}</div>`;
+}
+
+function render(){$('#nFila').textContent=DB.filter(p=>p.status==='fila').length;$('#nReal').textContent=DB.filter(p=>p.status==='realizada').length;
+  if(st.tab==='fila')renderFila();else if(st.tab==='realizadas')renderReal();else renderRel()}
+
+// ---------- dialog
+const dlg=$('#dlg');
+function open(title,body,sub){dlg.innerHTML=`<div class="dh"><div><h2>${title}</h2>${sub?`<div class="hint">${sub}</div>`:''}</div><button class="x" aria-label="Fechar" data-close>×</button></div><div class="db">${body}</div>`;
+  if(!dlg.open)dlg.showModal();dlg.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>dlg.close())}
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+const byId=id=>DB.find(p=>p.id===id);
+
+document.addEventListener('click',e=>{const tr=e.target.closest('tbody tr[data-id]');if(tr)detail(tr.dataset.id)});
+document.addEventListener('keydown',e=>{const tr=e.target.closest&&e.target.closest('tbody tr[data-id]');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();detail(tr.dataset.id)}});
+
+const HN={inclusao:'Inclusão na fila',reagendamento:'Reagendamento',cancelamento:'Cancelamento da programação',realizada:'Cirurgia realizada',edicao:'Cadastro editado'};
+function detail(id){const p=byId(id);const fila=p.status==='fila';
+  const facts=[['Nome',`<strong>${esc(p.nome||'—')}</strong>`],['HC',`<span class="mono">${esc(p.hc)}</span>`],['Nascimento',`<span class="mono">${fd(p.nasc)}</span>`],[fila?'Idade':'Idade na cirurgia',ageL(ageM(p.nasc,fila?TODAY:p.cirurgia.data))],['Especialidade',`<span class="chip ${p.esp}">${ESPN[p.esp]}</span>`],['Subclassificação',esc(p.sub||'—')],
+    ['Inclusão na fila',`<span class="mono">${fd(p.inclusao)}</span>`]];
+  if(fila)facts.push(['Tempo de espera',`<strong class="mono">${waitL(days(p.inclusao,TODAY))}</strong>`],['Previsão cirúrgica',`<span class="mono">${fd(p.previsao)}</span>`],['Retorno de segurança',`<span class="mono">${fd(p.retorno)}</span>`]);
+  else facts.push(['Data da cirurgia',`<strong class="mono">${fd(p.cirurgia.data)}</strong>`],['Tipo',p.tipo==='urgencia'?'<span class="chip urg">Urgência/emergência</span>':'<span class="chip ok">Eletiva</span>'],['Espera total',p.inclusao?`<span class="mono">${waitL(days(p.inclusao,p.cirurgia.data))}</span>`:'—']);
+  const tl=[...p.hist].sort((a,b)=>b.data.localeCompare(a.data)).map(h=>`<li class="${h.tipo}"><div class="when">${fd(h.data)}</div><div class="what">${HN[h.tipo]}</div>
+    ${h.texto?`<div>${esc(h.texto)}</div>`:''}${h.motivo?`<div>Motivo: ${esc(h.motivo)}</div>`:''}
+    ${h.tipo==='reagendamento'?`<div class="hint">Data anterior ${fd(h.de)} → nova data ${fd(h.para)}</div>`:''}${h.tipo==='cancelamento'&&h.de?`<div class="hint">Data cancelada: ${fd(h.de)}</div>`:''}
+    ${h.obs?`<div class="hint">${esc(h.obs)}</div>`:''}${h.por?`<div class="hint">Registrado por ${esc(h.por)}</div>`:''}</li>`).join('');
+  const alertsH=fila?alerts(p).map(x=>`<span class="chip ${x[0]}">${x[1]}</span>`).join(''):'';
+  open(esc(fila?p.proc:p.cirurgia.proc),`
+    ${alertsH?`<div class="chips">${alertsH}</div>`:''}
+    <div class="facts">${facts.map(f=>`<div><b>${f[0]}</b>${f[1]}</div>`).join('')}</div>
+    ${!fila&&p.cirurgia.proc!==p.proc?`<div class="hint">Procedimento indicado na inclusão: ${esc(p.proc)}</div>`:''}
+    ${p.obs?`<div><div class="lbl" style="margin-bottom:4px">Observações</div><div class="obs">${esc(p.obs)}</div></div>`:''}
+    ${!fila&&p.cirurgia.obs?`<div><div class="lbl" style="margin-bottom:4px">Observações da cirurgia</div><div class="obs">${esc(p.cirurgia.obs)}</div></div>`:''}
+    <div class="actions" style="justify-content:flex-start">
+      ${fila?`<button class="btn ok" data-a="realizada">Cirurgia realizada</button><button class="btn" data-a="reagendar">Reagendar</button><button class="btn danger" data-a="cancelar">Cancelar programação</button>`:''}
+      <button class="btn" data-a="editar">Editar cadastro</button>
+      ${fila?`<button class="btn danger" data-a="remover">Retirar da fila</button>`:''}
+    </div>
+    <div><div class="lbl" style="margin-bottom:10px">Histórico</div><ul class="timeline">${tl}</ul></div>`,
+    `${p.nome?esc(p.nome)+' · ':''}HC ${esc(p.hc)} · ${fila?'na fila de espera':'cirurgia realizada'}`);
+  dlg.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>({realizada:()=>formRealizada(p),reagendar:()=>formOcorr(p,'reagendamento'),cancelar:()=>formOcorr(p,'cancelamento'),editar:()=>formPac(p.status==='realizada'&&p.tipo==='urgencia'?'urgencia':'editar',p),remover:()=>formRemover(p)})[b.dataset.a]());
+}
+
+function subOptions(esp){return SUBS[esp].map(s=>`<option value="${esc(s)}">`).join('')}
+function formPac(mode,p){p=p||{};const urg=mode==='urgencia';const isNew=!p.id;
+  const esp=p.esp||(st.esp||'URO');const real=p.status==='realizada';
+  open(isNew?(urg?'Registrar cirurgia de urgência/emergência':'Incluir paciente na fila'):'Editar cadastro',`
+  <form id="fp" class="formgrid" novalidate>
+    <div class="field full"><label for="f_nome">Nome completo</label><input id="f_nome" required value="${esc(p.nome||'')}" autocomplete="off"></div>
+    <div class="field"><label for="f_hc">HC (prontuário)</label><input id="f_hc" class="mono" inputmode="numeric" required value="${esc(p.hc||'')}" autocomplete="off"></div>
+    <div class="field"><label for="f_nasc">Nascimento (mês/ano)</label><input id="f_nasc" type="month" required max="${TODAY.slice(0,7)}" value="${esc(p.nasc||'')}"><span class="hint" id="f_age">&nbsp;</span></div>
+    <div class="field full"><label>Especialidade</label><div class="radios">
+      <label><input type="radio" name="f_esp" value="URO" ${esp==='URO'?'checked':''}><i class="dot URO"></i>Urologia Pediátrica</label>
+      <label><input type="radio" name="f_esp" value="CIPE" ${esp==='CIPE'?'checked':''}><i class="dot CIPE"></i>CIPE Geral</label></div></div>
+    <div class="field"><label for="f_sub">Subclassificação</label><input id="f_sub" list="dl_sub" value="${esc(p.sub||'')}" placeholder="Escolha ou digite uma nova"><datalist id="dl_sub">${subOptions(esp)}</datalist></div>
+    <div class="field"><label for="f_proc">${urg?'Procedimento realizado':'Procedimento indicado'}</label><input id="f_proc" required value="${esc(urg?(p.cirurgia?.proc||''):(p.proc||''))}"></div>
+    ${urg?`<div class="field"><label for="f_cd">Data da cirurgia</label><input id="f_cd" type="date" required max="${TODAY}" value="${esc(p.cirurgia?.data||TODAY)}"></div>`:
+     real?`<div class="field"><label for="f_inc">Inclusão na fila</label><input id="f_inc" type="date" value="${esc(p.inclusao||'')}"></div>
+       <div class="field"><label for="f_cd">Data da cirurgia</label><input id="f_cd" type="date" required max="${TODAY}" value="${esc(p.cirurgia.data)}"></div>
+       <div class="field full"><label for="f_cproc">Procedimento realizado</label><input id="f_cproc" required value="${esc(p.cirurgia.proc)}"></div>`:
+     `<div class="field"><label for="f_inc">Inclusão na fila</label><input id="f_inc" type="date" required max="${TODAY}" value="${esc(p.inclusao||TODAY)}"></div>
+      <div class="field"><label for="f_prev">Previsão cirúrgica</label><input id="f_prev" type="date" value="${esc(p.previsao||'')}" ${isNew?'':'disabled'}>${isNew?'':'<span class="hint">Altere pela opção Reagendar, para manter o histórico.</span>'}</div>
+      <div class="field"><label for="f_ret">Retorno de segurança</label><input id="f_ret" type="date" value="${esc(p.retorno||'')}"></div>`}
+    <div class="field full"><label for="f_obs">Observações</label><textarea id="f_obs" placeholder="Evite telefones ou dados desnecessários">${esc(p.obs||'')}</textarea></div>
+    <p class="err full" id="f_err" hidden></p>
+    <div class="actions full"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">${isNew?(urg?'Registrar cirurgia':'Incluir na fila'):'Salvar alterações'}</button></div>
+  </form>`);
+  const f=$('#fp');
+  const upd=()=>{const v=$('#f_nasc').value;$('#f_age').textContent=v?'Idade hoje: '+ageL(ageM(v)):' '};upd();$('#f_nasc').oninput=upd;
+  f.querySelectorAll('[name=f_esp]').forEach(r=>r.onchange=()=>$('#dl_sub').innerHTML=subOptions(r.value));
+  f.onsubmit=e=>{e.preventDefault();const g=id=>{const el=$('#'+id);return el?el.value.trim():''};
+    const errs=[];const hc=g('f_hc');if(!g('f_nome'))errs.push('informe o nome');if(!hc)errs.push('informe o HC');if(!g('f_nasc'))errs.push('informe o mês/ano de nascimento');if(!g('f_proc'))errs.push('informe o procedimento');
+    if(!urg&&!real&&!g('f_inc'))errs.push('informe a data de inclusão');if((urg||real)&&!g('f_cd'))errs.push('informe a data da cirurgia');
+    const dup=DB.find(x=>x.hc===hc&&x.status==='fila'&&x.id!==p.id);
+    if(dup&&!urg&&!f.dataset.dupOk){f.dataset.dupOk=1;const el=$('#f_err');el.hidden=false;el.textContent=`O HC ${hc} já está na fila (${dup.proc}). Clique de novo para incluir outro procedimento para o mesmo paciente.`;return}
+    if(errs.length){const el=$('#f_err');el.hidden=false;el.textContent='Para salvar, '+errs.join(', ')+'.';return}
+    const espv=f.querySelector('[name=f_esp]:checked').value;
+    if(isNew){const n={id:uid(),hc,nome:g('f_nome'),nasc:g('f_nasc'),esp:espv,sub:g('f_sub'),obs:g('f_obs'),previsao:'',retorno:'',hist:[]};
+      if(urg){Object.assign(n,{proc:g('f_proc'),inclusao:'',status:'realizada',tipo:'urgencia',cirurgia:{data:g('f_cd'),proc:g('f_proc'),obs:''}});n.hist.push({hid:uid(),data:g('f_cd'),tipo:'realizada',texto:'Cirurgia de urgência/emergência: '+g('f_proc')})}
+      else{Object.assign(n,{proc:g('f_proc'),inclusao:g('f_inc'),previsao:g('f_prev'),retorno:g('f_ret'),status:'fila',tipo:'eletiva',cirurgia:null});n.hist.push({hid:uid(),data:g('f_inc'),tipo:'inclusao',texto:'Incluído na fila: '+g('f_proc')})}
+      DB.push(n);persist(n);dlg.close();render();toast(urg?'Cirurgia de urgência registrada':'Paciente incluído na fila');return}
+    const ch=[];const set=(k,v,l)=>{if((p[k]||'')!==v){ch.push(l);p[k]=v}};
+    set('nome',g('f_nome'),'nome');set('hc',hc,'HC');set('nasc',g('f_nasc'),'nascimento');set('esp',espv,'especialidade');set('sub',g('f_sub'),'subclassificação');set('obs',g('f_obs'),'observações');
+    if(urg){if(p.cirurgia.proc!==g('f_proc')||p.cirurgia.data!==g('f_cd'))ch.push('dados da cirurgia');p.cirurgia.proc=g('f_proc');p.proc=g('f_proc');p.cirurgia.data=g('f_cd')}
+    else if(real){set('inclusao',g('f_inc'),'inclusão');if(p.cirurgia.proc!==g('f_cproc')||p.cirurgia.data!==g('f_cd'))ch.push('dados da cirurgia');p.cirurgia.proc=g('f_cproc');p.cirurgia.data=g('f_cd');set('proc',g('f_proc'),'procedimento indicado')}
+    else{set('proc',g('f_proc'),'procedimento');set('inclusao',g('f_inc'),'inclusão');set('retorno',g('f_ret'),'retorno de segurança')}
+    if(ch.length)p.hist.push({hid:uid(),data:TODAY,tipo:'edicao',texto:'Alterado: '+ch.join(', ')});
+    if(ch.length)persist(p);render();detail(p.id);toast(ch.length?'Cadastro atualizado':'Nenhuma alteração')};
+}
+
+function motivoField(){return `<div class="field full"><label for="o_mot">Motivo</label><select id="o_mot" required><option value="">Selecione…</option>${MOTIVOS.map(m=>`<option>${esc(m)}</option>`).join('')}</select></div>
+  <div class="field full" id="o_outro_w" hidden><label for="o_outro">Descreva o motivo</label><input id="o_outro"></div>`}
+function formOcorr(p,tipo){const re=tipo==='reagendamento';
+  open(re?'Reagendar cirurgia':'Cancelar programação',`
+  <p class="hint" style="margin:0">${re?'A data de inclusão não muda: o tempo de espera continua contando desde a inclusão.':'O paciente continua na fila, com a data de inclusão original. A previsão fica em aberto até um novo agendamento.'}</p>
+  <form id="fo" class="formgrid" novalidate>
+    <div class="field"><label>Data programada</label><input value="${fd(p.previsao)}" disabled class="mono"></div>
+    ${re?`<div class="field"><label for="o_nova">Nova data</label><input id="o_nova" type="date" required></div>`:''}
+    <div class="field"><label for="o_data">Data da ocorrência</label><input id="o_data" type="date" required value="${TODAY}"></div>
+    ${motivoField()}
+    <div class="field full"><label for="o_obs">Observações</label><textarea id="o_obs"></textarea></div>
+    <p class="err full" id="o_err" hidden></p>
+    <div class="actions full"><button type="button" class="btn" id="o_back">Voltar</button><button class="btn ${re?'primary':'danger'}">${re?'Confirmar reagendamento':'Confirmar cancelamento'}</button></div>
+  </form>`,`HC ${esc(p.hc)} · ${esc(p.proc)}`);
+  $('#o_back').onclick=()=>detail(p.id);
+  $('#o_mot').onchange=()=>$('#o_outro_w').hidden=$('#o_mot').value!=='Outro';
+  $('#fo').onsubmit=e=>{e.preventDefault();let mot=$('#o_mot').value;if(mot==='Outro'&&$('#o_outro').value.trim())mot='Outro: '+$('#o_outro').value.trim();
+    const errs=[];if(re&&!$('#o_nova').value)errs.push('a nova data');if(!$('#o_data').value)errs.push('a data da ocorrência');if(!mot)errs.push('o motivo');
+    if(errs.length){$('#o_err').hidden=false;$('#o_err').textContent='Informe '+errs.join(', ')+'.';return}
+    const h={hid:uid(),data:$('#o_data').value,tipo,motivo:mot,de:p.previsao,obs:$('#o_obs').value.trim()};
+    if(re){h.para=$('#o_nova').value;p.previsao=h.para}else p.previsao='';
+    p.hist.push(h);persist(p);render();detail(p.id);toast(re?'Cirurgia reagendada':'Programação cancelada')};
+}
+
+function formRealizada(p){open('Registrar cirurgia realizada',`
+  <form id="fr" class="formgrid" novalidate>
+    <div class="field"><label for="r_data">Data da cirurgia</label><input id="r_data" type="date" required max="${TODAY}" value="${TODAY}"></div>
+    <div class="field"><label>Tempo de espera</label><input id="r_w" disabled class="mono"></div>
+    <div class="field full"><label for="r_proc">Procedimento efetivamente realizado</label><input id="r_proc" required value="${esc(p.proc)}"></div>
+    <div class="field full"><label for="r_obs">Observações</label><textarea id="r_obs"></textarea></div>
+    <p class="hint full" style="margin:0">O paciente sai da fila de espera e passa para a lista de cirurgias realizadas, mantendo todo o histórico.</p>
+    <div class="actions full"><button type="button" class="btn" id="r_back">Voltar</button><button class="btn ok">Confirmar cirurgia realizada</button></div>
+  </form>`,`HC ${esc(p.hc)} · incluído em ${fd(p.inclusao)}`);
+  const w=()=>$('#r_w').value=$('#r_data').value?waitL(days(p.inclusao,$('#r_data').value)):'';w();$('#r_data').oninput=w;
+  $('#r_back').onclick=()=>detail(p.id);
+  $('#fr').onsubmit=e=>{e.preventDefault();if(!$('#r_data').value||!$('#r_proc').value.trim())return;
+    p.status='realizada';p.cirurgia={data:$('#r_data').value,proc:$('#r_proc').value.trim(),obs:$('#r_obs').value.trim()};
+    p.hist.push({hid:uid(),data:p.cirurgia.data,tipo:'realizada',texto:'Cirurgia realizada: '+p.cirurgia.proc});persist(p);render();dlg.close();toast('Paciente movido para cirurgias realizadas')};
+}
+
+function formRemover(p){open('Retirar da fila sem cirurgia',`
+  <p style="margin:0">Use quando o paciente não for mais operar (alta, desistência, operado em outro serviço). O registro e o histórico são mantidos na base.</p>
+  <form id="fx" class="formgrid" novalidate>${motivoField().replace('Selecione…','Selecione…')}
+  <div class="field full"><label for="x_obs">Observações</label><textarea id="x_obs"></textarea></div>
+  <div class="actions full"><button type="button" class="btn" id="x_back">Voltar</button><button class="btn danger">Confirmar retirada</button></div></form>`,`HC ${esc(p.hc)} · ${esc(p.proc)}`);
+  const sel=$('#o_mot');sel.innerHTML='<option value="">Selecione…</option>'+['Indicação cirúrgica revista / alta','Desistência da família','Operado em outro serviço','Óbito','Outro'].map(m=>`<option>${m}</option>`).join('');
+  sel.onchange=()=>$('#o_outro_w').hidden=sel.value!=='Outro';
+  $('#x_back').onclick=()=>detail(p.id);
+  $('#fx').onsubmit=e=>{e.preventDefault();if(!sel.value)return;p.status='retirado';p.hist.push({hid:uid(),data:TODAY,tipo:'cancelamento',motivo:'Retirado da fila: '+sel.value+(sel.value==='Outro'&&$('#o_outro').value?' ('+$('#o_outro').value+')':''),obs:$('#x_obs').value.trim()});
+    persist(p);render();dlg.close();toast('Paciente retirado da fila')};
+}
+
+$('#btnNovo').onclick=()=>formPac('novo');
+$('#btnUrg').onclick=()=>formPac('urgencia');
+
+// copy CSV (TSV for pasting in sheets)
+document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{
+  let rows;if(b.dataset.copy==='fila')rows=[['Nome','HC','Nascimento','Idade','Especialidade','Subclassificação','Procedimento','Inclusão','Espera (dias)','Previsão','Retorno de segurança','Observações'],...queue().map(p=>[p.nome,p.hc,fd(p.nasc),ageL(ageM(p.nasc)),ESPN[p.esp],p.sub,p.proc,fd(p.inclusao),days(p.inclusao,TODAY),fd(p.previsao),fd(p.retorno),p.obs])];
+  else rows=[['Data da cirurgia','Nome','HC','Especialidade','Subclassificação','Procedimento realizado','Tipo','Inclusão','Espera (dias)'],...realList().map(p=>[fd(p.cirurgia.data),p.nome,p.hc,ESPN[p.esp],p.sub,p.cirurgia.proc,p.tipo==='urgencia'?'Urgência/emergência':'Eletiva',fd(p.inclusao),p.inclusao?days(p.inclusao,p.cirurgia.data):''])];
+  const txt=rows.map(r=>r.map(c=>String(c??'').replace(/[\t\n]/g,' ')).join('\t')).join('\n');
+  navigator.clipboard.writeText(txt).then(()=>toast('Lista copiada. Cole na planilha.'),()=>{open('Copiar lista',`<p class="hint" style="margin:0">Selecione o texto abaixo e copie.</p><textarea style="min-height:240px" class="mono" readonly>${esc(txt)}</textarea>`);dlg.querySelector('textarea').select()})});
+
+// ---------- conexão com a planilha (API do Apps Script)
+const SKEY='fila-cped-sessao';
+let SESS=null;try{SESS=JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){}
+let pending=0;
+function setSync(c,t){const s=$('#sync');s.className='proto '+c;s.textContent=t}
+async function api(action,data){
+  const url=window.API_URL||'';
+  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url))throw new Error('O endereço do servidor ainda não foi configurado no arquivo config.js.');
+  let r;
+  try{r=await fetch(url,{method:'POST',body:JSON.stringify(Object.assign({action,sessao:SESS&&SESS.sessao},data||{}))})}
+  catch(e){throw new Error(navigator.onLine?'Não foi possível falar com o servidor. Tente de novo em instantes.':'Sem internet. Conecte-se e tente de novo.')}
+  let j;try{j=await r.json()}catch(e){throw new Error('Resposta inesperada do servidor. Confira o link em config.js e se a implantação está como "Qualquer pessoa".')}
+  if(!j.ok){const e=new Error(j.erro||'Erro no servidor.');e.code=j.code;throw e}
+  return j;
+}
+function aplicar(d){DB=d.pacientes||[];
+  if(d.subs&&((d.subs.URO||[]).length||(d.subs.CIPE||[]).length))SUBS={URO:d.subs.URO||[],CIPE:d.subs.CIPE||[]};
+  $('#who').textContent=d.usuario||(SESS&&SESS.email)||'';
+  try{localStorage.setItem('fila-cped-cache',JSON.stringify(d))}catch(e){}
+  setSync('ok','Sincronizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));fillSub();render()}
+function falha(e){if(e.code==='auth'){sair(e.message);return}
+  setSync('err',navigator.onLine?'Erro ao sincronizar':'Sem internet');toast(e.message||'Não foi possível acessar a planilha.')}
+async function carregar(){if(pending||!SESS)return;setSync('wait','Atualizando…');try{aplicar((await api('dados')).dados)}catch(e){falha(e)}}
+async function persist(p){pending++;setSync('wait','Salvando…');
+  try{const j=await api('salvar',{paciente:p});pending--;if(!pending)aplicar(j.dados)}
+  catch(e){pending--;falha(e);if(e.code!=='auth')carregar()}}
+
+// ---------- login
+const L=$('#login');let lEmail='';
+function lErr(m){$('#l_err').hidden=!m;$('#l_err').textContent=m||''}
+function showLogin(msg){L.hidden=false;$('#lf1').hidden=false;$('#lf2').hidden=true;lErr(msg||'');setTimeout(()=>$('#l_email').focus(),50)}
+async function pedir(){lErr('');const b=$('#l_b1');b.disabled=true;b.textContent='Enviando…';
+  try{await api('pedirCodigo',{email:lEmail});$('#l_para').textContent=lEmail;$('#lf1').hidden=true;$('#lf2').hidden=false;$('#l_cod').value='';setTimeout(()=>$('#l_cod').focus(),50)}
+  catch(e){lErr(e.message)}finally{b.disabled=false;b.textContent='Enviar código de acesso'}}
+$('#lf1').onsubmit=e=>{e.preventDefault();lEmail=$('#l_email').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(lEmail)){lErr('Digite um e-mail válido.');return}pedir()};
+$('#l_reenv').onclick=()=>{$('#lf1').hidden=false;$('#lf2').hidden=true;pedir()};
+$('#l_outro').onclick=()=>showLogin();
+$('#lf2').onsubmit=async e=>{e.preventDefault();const cod=$('#l_cod').value.replace(/\D/g,'');if(cod.length!==6){lErr('O código tem 6 dígitos.');return}
+  lErr('');const b=$('#l_b2');b.disabled=true;b.textContent='Entrando…';
+  try{const j=await api('entrar',{email:lEmail,codigo:cod});SESS={sessao:j.sessao,email:j.email};try{localStorage.setItem(SKEY,JSON.stringify(SESS))}catch(e){}
+    L.hidden=true;carregar()}
+  catch(e){lErr(e.message)}finally{b.disabled=false;b.textContent='Entrar'}};
+function sair(msg){const old=SESS;SESS=null;try{localStorage.removeItem(SKEY);localStorage.removeItem('fila-cped-cache')}catch(e){}
+  if(old)fetch(window.API_URL,{method:'POST',body:JSON.stringify({action:'sair',sessao:old.sessao})}).catch(()=>{});
+  DB=[];render();if(dlg.open)dlg.close();showLogin(msg)}
+$('#btnSair').onclick=()=>sair();
+$('#btnSync').onclick=carregar;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dlg.open)carregar()});
+setInterval(()=>{if(!document.hidden&&!dlg.open)carregar()},90000);
+
+// ---------- instalação
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let deferred=null;
+function instDismissed(){try{return localStorage.getItem('fila-cped-inst')==='x'}catch(e){return false}}
+function showInst(txt,btn){if(standalone||instDismissed())return;$('#instTxt').textContent=txt;$('#instBtn').hidden=!btn;$('#inst').hidden=false}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;showInst('Instale o app para abrir pela tela inicial, em janela própria.',true)});
+$('#instBtn').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('#inst').hidden=true};
+$('#instX').onclick=()=>{$('#inst').hidden=true;try{localStorage.setItem('fila-cped-inst','x')}catch(e){}};
+window.addEventListener('appinstalled',()=>{$('#inst').hidden=true});
+if(isIOS&&!standalone)showInst('Para instalar no iPhone: abra no Safari, toque em Compartilhar (quadrado com seta) e depois em "Adicionar à Tela de Início".',false);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+// ---------- início
+try{const c=JSON.parse(localStorage.getItem('fila-cped-cache')||'null');if(c&&SESS){DB=c.pacientes||[];if(c.subs&&(c.subs.URO||[]).length)SUBS=c.subs;$('#who').textContent=c.usuario||''}}catch(e){}
+fillSub();render();
+if(SESS)carregar();else showLogin();
+})();
+</script>
+</body>
+</html>
