@@ -163,7 +163,7 @@ dialog::backdrop{background:rgba(8,18,24,.5)}
 .timeline li{position:relative;padding:0 0 14px 16px}
 .timeline li::before{content:"";position:absolute;left:-7px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--muted)}
 .timeline li.reagendamento::before{border-color:var(--warn)} .timeline li.cancelamento::before{border-color:var(--crit)}
-.timeline li.realizada::before{border-color:var(--ok);background:var(--ok)} .timeline li.inclusao::before{border-color:var(--accent)}
+.timeline li.agendamento::before{border-color:var(--accent)} .timeline li.realizada::before{border-color:var(--ok);background:var(--ok)} .timeline li.inclusao::before{border-color:var(--accent)}
 .timeline .when{font-family:var(--font-data);font-size:12px;color:var(--muted)}
 .timeline .what{font-weight:600}
 .obs{background:var(--sunk);border-radius:8px;padding:10px 12px;white-space:pre-wrap}
@@ -242,6 +242,13 @@ dialog::backdrop{background:rgba(8,18,24,.5)}
       </div>
       <span class="spacer"></span>
       <button class="btn primary" id="btnNovo">+ Incluir paciente</button>
+    </div>
+    <div class="bar">
+      <div class="seg" id="segAg">
+        <button data-ag="" aria-pressed="true">Todos <span class="mono" data-ag-c=""></span></button>
+        <button data-ag="com" aria-pressed="false">Com data agendada <span class="mono" data-ag-c="com"></span></button>
+        <button data-ag="sem" aria-pressed="false">Sem data <span class="mono" data-ag-c="sem"></span></button>
+      </div>
     </div>
     <div class="bar">
       <input type="search" id="qFila" placeholder="Buscar nome, HC ou procedimento">
@@ -375,7 +382,7 @@ const uid=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 let DB=[];
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
-const st={tab:'fila',esp:'',espR:'',sort:'espera'};
+const st={tab:'fila',ag:'',esp:'',espR:'',sort:'espera'};
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 
@@ -385,7 +392,7 @@ function toast(m){const t=document.createElement('div');t.className='toast';t.te
 $$('nav.tabs button').forEach(b=>b.onclick=()=>{st.tab=b.dataset.tab;$$('nav.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
   ['fila','realizadas','calendario','relatorios'].forEach(t=>$('#v-'+t).hidden=t!==st.tab);render()});
 function segBind(id,key,attr){$$('#'+id+' button').forEach(b=>b.onclick=()=>{st[key]=b.dataset[attr];$$('#'+id+' button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(id==='segEsp')fillSub();render()})}
-segBind('segEsp','esp','esp');segBind('segReal','espR','esp');
+segBind('segEsp','esp','esp');segBind('segAg','ag','ag');segBind('segReal','espR','esp');
 function fillSub(){const list=st.esp?SUBS[st.esp]:[...SUBS.URO,...SUBS.CIPE];const extra=[...new Set(DB.filter(p=>p.status==='fila'&&(!st.esp||p.esp===st.esp)).map(p=>p.sub))].filter(s=>s&&!list.includes(s));
   $('#fSub').innerHTML='<option value="">Todas as subclassificações</option>'+[...list,...extra].map(s=>`<option>${esc(s)}</option>`).join('')}
 ['qFila','fSub','fAlerta','sFila','qReal','fTipo','rDe','rAte'].forEach(id=>$('#'+id).addEventListener('input',render));
@@ -399,6 +406,7 @@ function alerts(p){const a=[];
   return a}
 function queue(){const q=$('#qFila').value.trim().toLowerCase(),sub=$('#fSub').value,al=$('#fAlerta').value,s=$('#sFila').value;
   let L=DB.filter(p=>p.status==='fila'&&(!st.esp||p.esp===st.esp));
+  if(st.ag==='com')L=L.filter(p=>p.previsao);else if(st.ag==='sem')L=L.filter(p=>!p.previsao);
   if(q)L=L.filter(p=>norm(p.nome).includes(norm(q))||p.hc.toLowerCase().includes(q)||p.proc.toLowerCase().includes(q)||(p.sub||'').toLowerCase().includes(q));
   if(sub)L=L.filter(p=>p.sub===sub);
   if(al==='retorno')L=L.filter(p=>p.retorno&&days(TODAY,p.retorno)<=30);
@@ -409,6 +417,7 @@ function queue(){const q=$('#qFila').value.trim().toLowerCase(),sub=$('#fSub').v
   const cmp={prioridade:(a,b)=>prioRank(a)-prioRank(b)||a.inclusao.localeCompare(b.inclusao),espera:(a,b)=>a.inclusao.localeCompare(b.inclusao),inclusao:(a,b)=>b.inclusao.localeCompare(a.inclusao),idade:(a,b)=>ageM(a.nasc)-ageM(b.nasc),proc:(a,b)=>a.proc.localeCompare(b.proc,'pt'),esp:(a,b)=>a.esp.localeCompare(b.esp)||a.inclusao.localeCompare(b.inclusao),retorno:(a,b)=>(a.retorno||far).localeCompare(b.retorno||far),previsao:(a,b)=>(a.previsao||far).localeCompare(b.previsao||far)}[s];
   return L.sort(cmp)}
 function renderFila(){const L=queue();
+  {const F=DB.filter(p=>p.status==='fila'&&(!st.esp||p.esp===st.esp));$$('#segAg [data-ag-c]').forEach(e=>e.textContent=F.filter(p=>e.dataset.agC===''||(e.dataset.agC==='com'?!!p.previsao:!p.previsao)).length)}
   $$('#segEsp [data-c]').forEach(e=>e.textContent=DB.filter(p=>p.status==='fila'&&(!e.dataset.c||p.esp===e.dataset.c)).length);
   $('#tbFila').innerHTML=L.length?L.map(p=>{const w=days(p.inclusao,TODAY);const a=alerts(p);
     return `<tr data-id="${p.id}" data-esp="${p.esp}" tabindex="0">
@@ -418,7 +427,7 @@ function renderFila(){const L=queue();
     <td data-l="Inclusão" class="mono">${fd(p.inclusao)}</td>
     <td data-l="Espera" class="mono"><b>${waitL(w)}</b></td>
     <td data-l="Previsão" class="mono">${fd(p.previsao)}</td>
-    <td data-l="Retorno seg." class="mono">${fd(p.retorno)}</td></tr>`}).join(''):`<tr><td colspan="7" class="empty">${DB.some(p=>p.status==='fila')?'Nenhum paciente encontrado com esses filtros.':'Nenhum paciente na fila ainda. Use “Incluir paciente” para começar.'}</td></tr>`;
+    <td data-l="Retorno seg." class="mono">${fd(p.retorno)}</td></tr>`}).join(''):`<tr><td colspan="7" class="empty">${st.ag==='sem'&&!$('#qFila').value?'Todos os pacientes da fila já têm data agendada.':DB.some(p=>p.status==='fila')?'Nenhum paciente encontrado com esses filtros.':'Nenhum paciente na fila ainda. Use “Incluir paciente” para começar.'}</td></tr>`;
   const ws=L.map(p=>days(p.inclusao,TODAY));
   $('#ftFila').textContent=L.length?`${L.length} paciente${L.length>1?'s':''} · espera média ${waitL(Math.round(ws.reduce((a,b)=>a+b,0)/ws.length))} · maior espera ${waitL(Math.max(...ws))}`:'';
 }
@@ -526,7 +535,7 @@ const byId=id=>DB.find(p=>p.id===id);
 document.addEventListener('click',e=>{const tr=e.target.closest('tbody tr[data-id], .ev[data-id]');if(tr)detail(tr.dataset.id)});
 document.addEventListener('keydown',e=>{const tr=e.target.closest&&e.target.closest('tbody tr[data-id]');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();detail(tr.dataset.id)}});
 
-const HN={inclusao:'Inclusão na fila',reagendamento:'Reagendamento',cancelamento:'Cancelamento da programação',realizada:'Cirurgia realizada',edicao:'Cadastro editado'};
+const HN={inclusao:'Inclusão na fila',agendamento:'Cirurgia agendada',reagendamento:'Reagendamento',cancelamento:'Cancelamento da programação',realizada:'Cirurgia realizada',edicao:'Cadastro editado'};
 function detail(id){const p=byId(id);const fila=p.status==='fila';
   const facts=[['Nome',`<strong>${esc(p.nome||'—')}</strong>`],['HC',`<span class="mono">${esc(p.hc)}</span>`],['Nascimento',`<span class="mono">${fd(p.nasc)}</span>`],[fila?'Idade':'Idade na cirurgia',ageL(ageM(p.nasc,fila?TODAY:p.cirurgia.data))],['Especialidade',`<span class="chip ${p.esp}">${ESPN[p.esp]}</span>`],['Subclassificação',esc(p.sub||'—')],
     ['Inclusão na fila',`<span class="mono">${fd(p.inclusao)}</span>`]];
@@ -534,7 +543,7 @@ function detail(id){const p=byId(id);const fila=p.status==='fila';
   else facts.push(['Data da cirurgia',`<strong class="mono">${fd(p.cirurgia.data)}</strong>`],['Tipo',p.tipo==='urgencia'?'<span class="chip urg">Urgência/emergência</span>':'<span class="chip ok">Eletiva</span>'],['Espera total',p.inclusao?`<span class="mono">${waitL(days(p.inclusao,p.cirurgia.data))}</span>`:'—']);
   const tl=[...p.hist].sort((a,b)=>b.data.localeCompare(a.data)).map(h=>`<li class="${h.tipo}"><div class="when">${fd(h.data)}</div><div class="what">${HN[h.tipo]}</div>
     ${h.texto?`<div>${esc(h.texto)}</div>`:''}${h.motivo?`<div>Motivo: ${esc(h.motivo)}</div>`:''}
-    ${h.tipo==='reagendamento'?`<div class="hint">Data anterior ${fd(h.de)} → nova data ${fd(h.para)}</div>`:''}${h.tipo==='cancelamento'&&h.de?`<div class="hint">Data cancelada: ${fd(h.de)}</div>`:''}
+    ${h.tipo==='reagendamento'?`<div class="hint">Data anterior ${fd(h.de)} → nova data ${fd(h.para)}</div>`:''}${h.tipo==='agendamento'?`<div class="hint">Data da cirurgia: ${fd(h.para)}</div>`:''}${h.tipo==='cancelamento'&&h.de?`<div class="hint">Data cancelada: ${fd(h.de)}</div>`:''}
     ${h.obs?`<div class="hint">${esc(h.obs)}</div>`:''}${h.por?`<div class="hint">Registrado por ${esc(h.por)}</div>`:''}</li>`).join('');
   const alertsH=fila?alerts(p).map(x=>`<span class="chip ${x[0]}">${x[1]}</span>`).join(''):'';
   open(esc(fila?p.proc:p.cirurgia.proc),`
@@ -544,7 +553,7 @@ function detail(id){const p=byId(id);const fila=p.status==='fila';
     ${p.obs?`<div><div class="lbl" style="margin-bottom:4px">Observações</div><div class="obs">${esc(p.obs)}</div></div>`:''}
     ${!fila&&p.cirurgia.obs?`<div><div class="lbl" style="margin-bottom:4px">Observações da cirurgia</div><div class="obs">${esc(p.cirurgia.obs)}</div></div>`:''}
     <div class="actions" style="justify-content:flex-start">
-      ${fila?`<button class="btn ok" data-a="realizada">Cirurgia realizada</button><button class="btn" data-a="reagendar">Reagendar</button><button class="btn danger" data-a="cancelar">Cancelar programação</button>`:''}
+      ${fila?`<button class="btn ok" data-a="realizada">Cirurgia realizada</button><button class="btn" data-a="reagendar">${p.previsao?'Reagendar':'Agendar data'}</button><button class="btn danger" data-a="cancelar">Cancelar programação</button>`:''}
       <button class="btn" data-a="editar">Editar cadastro</button>
       ${fila?`<button class="btn danger" data-a="remover">Retirar da fila</button>`:''}
     </div>
@@ -575,7 +584,7 @@ function formPac(mode,p){p=p||{};const urg=mode==='urgencia';const isNew=!p.id;
         <label><input type="radio" name="f_prio" value="media" ${p.prioridade==='media'?'checked':''}>Prioridade</label>
         <label><input type="radio" name="f_prio" value="alta" ${p.prioridade==='alta'?'checked':''}>Alta prioridade</label></div></div>
       <div class="field"><label for="f_inc">Inclusão na fila</label><input id="f_inc" type="date" required max="${TODAY}" value="${esc(p.inclusao||TODAY)}"></div>
-      <div class="field"><label for="f_prev">Previsão cirúrgica</label><input id="f_prev" type="date" value="${esc(p.previsao||'')}" ${isNew?'':'disabled'}>${isNew?'':'<span class="hint">Altere pela opção Reagendar, para manter o histórico.</span>'}</div>
+      <div class="field"><label for="f_prev">Previsão cirúrgica</label><input id="f_prev" type="date" value="${esc(p.previsao||'')}" ${isNew?'':'disabled'}>${isNew?'<span class="hint">Deixe em branco se ainda não houver data. O paciente fica em "Sem data".</span>':'<span class="hint">Altere pela opção Reagendar, para manter o histórico.</span>'}</div>
       <div class="field"><label for="f_ret">Retorno de segurança</label><input id="f_ret" type="date" value="${esc(p.retorno||'')}"></div>`}
     <div class="field full"><label for="f_obs">Observações</label><textarea id="f_obs" placeholder="Evite telefones ou dados desnecessários">${esc(p.obs||'')}</textarea></div>
     <p class="err full" id="f_err" hidden></p>
@@ -607,26 +616,26 @@ function formPac(mode,p){p=p||{};const urg=mode==='urgencia';const isNew=!p.id;
 
 function motivoField(){return `<div class="field full"><label for="o_mot">Motivo</label><select id="o_mot" required><option value="">Selecione…</option>${MOTIVOS.map(m=>`<option>${esc(m)}</option>`).join('')}</select></div>
   <div class="field full" id="o_outro_w" hidden><label for="o_outro">Descreva o motivo</label><input id="o_outro"></div>`}
-function formOcorr(p,tipo){const re=tipo==='reagendamento';
-  open(re?'Reagendar cirurgia':'Cancelar programação',`
-  <p class="hint" style="margin:0">${re?'A data de inclusão não muda: o tempo de espera continua contando desde a inclusão.':'O paciente continua na fila, com a data de inclusão original. A previsão fica em aberto até um novo agendamento.'}</p>
+function formOcorr(p,tipo){const re=tipo==='reagendamento';const ag=re&&!p.previsao;if(ag)tipo='agendamento';
+  open(ag?'Agendar cirurgia':re?'Reagendar cirurgia':'Cancelar programação',`
+  <p class="hint" style="margin:0">${ag?'O paciente sai de "Sem data" e aparece no calendário na data escolhida.':re?'A data de inclusão não muda: o tempo de espera continua contando desde a inclusão.':'O paciente continua na fila, com a data de inclusão original. A previsão fica em aberto até um novo agendamento.'}</p>
   <form id="fo" class="formgrid" novalidate>
-    <div class="field"><label>Data programada</label><input value="${fd(p.previsao)}" disabled class="mono"></div>
-    ${re?`<div class="field"><label for="o_nova">Nova data</label><input id="o_nova" type="date" required></div>`:''}
-    <div class="field"><label for="o_data">Data da ocorrência</label><input id="o_data" type="date" required value="${TODAY}"></div>
-    ${motivoField()}
+    ${ag?'':`<div class="field"><label>Data programada</label><input value="${fd(p.previsao)}" disabled class="mono"></div>`}
+    ${re?`<div class="field"><label for="o_nova">${ag?'Data da cirurgia':'Nova data'}</label><input id="o_nova" type="date" required></div>`:''}
+    <div class="field" ${ag?'hidden':''}><label for="o_data">Data da ocorrência</label><input id="o_data" type="date" required value="${TODAY}"></div>
+    ${ag?'':motivoField()}
     <div class="field full"><label for="o_obs">Observações</label><textarea id="o_obs"></textarea></div>
     <p class="err full" id="o_err" hidden></p>
-    <div class="actions full"><button type="button" class="btn" id="o_back">Voltar</button><button class="btn ${re?'primary':'danger'}">${re?'Confirmar reagendamento':'Confirmar cancelamento'}</button></div>
+    <div class="actions full"><button type="button" class="btn" id="o_back">Voltar</button><button class="btn ${re?'primary':'danger'}">${ag?'Confirmar agendamento':re?'Confirmar reagendamento':'Confirmar cancelamento'}</button></div>
   </form>`,`HC ${esc(p.hc)} · ${esc(p.proc)}`);
   $('#o_back').onclick=()=>detail(p.id);
-  $('#o_mot').onchange=()=>$('#o_outro_w').hidden=$('#o_mot').value!=='Outro';
-  $('#fo').onsubmit=e=>{e.preventDefault();let mot=$('#o_mot').value;if(mot==='Outro'&&$('#o_outro').value.trim())mot='Outro: '+$('#o_outro').value.trim();
-    const errs=[];if(re&&!$('#o_nova').value)errs.push('a nova data');if(!$('#o_data').value)errs.push('a data da ocorrência');if(!mot)errs.push('o motivo');
+  if(!ag)$('#o_mot').onchange=()=>$('#o_outro_w').hidden=$('#o_mot').value!=='Outro';
+  $('#fo').onsubmit=e=>{e.preventDefault();let mot=ag?'':$('#o_mot').value;if(mot==='Outro'&&$('#o_outro').value.trim())mot='Outro: '+$('#o_outro').value.trim();
+    const errs=[];if(re&&!$('#o_nova').value)errs.push('a nova data');if(!$('#o_data').value)errs.push('a data da ocorrência');if(!ag&&!mot)errs.push('o motivo');
     if(errs.length){$('#o_err').hidden=false;$('#o_err').textContent='Informe '+errs.join(', ')+'.';return}
     const h={hid:uid(),data:$('#o_data').value,tipo,motivo:mot,de:p.previsao,obs:$('#o_obs').value.trim()};
     if(re){h.para=$('#o_nova').value;p.previsao=h.para}else p.previsao='';
-    p.hist.push(h);persist(p);render();detail(p.id);toast(re?'Cirurgia reagendada':'Programação cancelada')};
+    p.hist.push(h);persist(p);render();detail(p.id);toast(ag?'Cirurgia agendada':re?'Cirurgia reagendada':'Programação cancelada')};
 }
 
 function formRealizada(p){open('Registrar cirurgia realizada',`
