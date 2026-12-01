@@ -290,7 +290,7 @@ dialog::backdrop{background:rgba(8,18,24,.5)}
     </div>
     <div class="bar">
       <input type="search" id="qReal" placeholder="Buscar nome, HC ou procedimento">
-      <select id="fTipo" aria-label="Tipo"><option value="">Eletivas e urgências</option><option value="eletiva">Somente eletivas</option><option value="urgencia">Somente urgência/emergência</option></select>
+      <select id="fTipo" aria-label="Tipo"><option value="">Eletivas e urgências</option><option value="eletiva">Somente eletivas</option><option value="urgencia">Somente urgência/emergência</option><option value="urg-HC">Urgências no HC</option><option value="urg-CAISM">Urgências no CAISM</option></select>
       <div class="field" style="width:150px"><label for="rDe">De</label><input type="date" id="rDe"></div>
       <div class="field" style="width:150px"><label for="rAte">Até</label><input type="date" id="rAte"></div>
     </div>
@@ -362,6 +362,7 @@ dialog::backdrop{background:rgba(8,18,24,.5)}
 (function(){
 let SUBS={URO:['Hipospádia','Genitália feminina','Testículo','Rim-Bexiga','MMC / Prune / Extrofia / Epispádia','Retirada de DJ','Geral CDA'],CIPE:['Substituição esofágica','OEHVP','MFAR','Megacólon','Geral CDC']};
 const ESPN={URO:'Urologia CDA',CIPE:'Gastro CDC'};
+const urgChip=p=>`<span class="chip urg">Urgência/emergência${p.local?' · '+esc(p.local):''}</span>`;
 const PRION={'':'Normal',media:'Prioridade',alta:'Alta prioridade'};
 const prioRank=p=>p.prioridade==='alta'?0:p.prioridade==='media'?1:2;
 const MOTIVOS=['Falta de vaga / sala cirúrgica','Condição clínica do paciente (ex.: IVAS)','Ausência do paciente','Exames ou avaliação pré-anestésica pendentes','Falta de material / OPME','Prioridade para urgência','Solicitação da família','Outro'];
@@ -436,7 +437,7 @@ function renderFila(){const L=queue();
 function realList(){const q=$('#qReal').value.trim().toLowerCase(),t=$('#fTipo').value,de=$('#rDe').value,ate=$('#rAte').value;
   let L=DB.filter(p=>p.status==='realizada'&&(!st.espR||p.esp===st.espR));
   if(q)L=L.filter(p=>norm(p.nome).includes(norm(q))||p.hc.toLowerCase().includes(q)||p.cirurgia.proc.toLowerCase().includes(q));
-  if(t)L=L.filter(p=>p.tipo===t);if(de)L=L.filter(p=>p.cirurgia.data>=de);if(ate)L=L.filter(p=>p.cirurgia.data<=ate);
+  if(t)L=L.filter(p=>t.startsWith('urg-')?(p.tipo==='urgencia'&&p.local===t.slice(4)):p.tipo===t);if(de)L=L.filter(p=>p.cirurgia.data>=de);if(ate)L=L.filter(p=>p.cirurgia.data<=ate);
   return L.sort((a,b)=>b.cirurgia.data.localeCompare(a.cirurgia.data))}
 function renderReal(){const L=realList();
   $('#tbReal').innerHTML=L.length?L.map(p=>`<tr data-id="${p.id}" data-esp="${p.esp}" tabindex="0">
@@ -444,7 +445,7 @@ function renderReal(){const L=realList();
     <td class="wide"><div class="nome">${esc(p.nome||'Sem nome')}</div><div class="sub mono">HC ${esc(p.hc)}</div></td>
     <td data-l="Idade" class="mono">${ageL(ageM(p.nasc,p.cirurgia.data))}</td>
     <td class="wide"><div class="proc">${esc(p.cirurgia.proc)}</div><div class="chips"><span class="chip ${p.esp}">${ESPN[p.esp]}</span>${p.sub?`<span class="sub">${esc(p.sub)}</span>`:''}</div></td>
-    <td data-l="Tipo">${p.tipo==='urgencia'?'<span class="chip urg">Urgência/emergência</span>':'<span class="chip ok">Eletiva</span>'}</td>
+    <td data-l="Tipo">${p.tipo==='urgencia'?urgChip(p):'<span class="chip ok">Eletiva</span>'}</td>
     <td data-l="Inclusão" class="mono">${fd(p.inclusao)}</td>
     <td data-l="Espera total" class="mono">${p.inclusao?waitL(days(p.inclusao,p.cirurgia.data)):'—'}</td></tr>`).join(''):`<tr><td colspan="7" class="empty">Nenhuma cirurgia encontrada com esses filtros.</td></tr>`;
   const u=L.filter(p=>p.tipo==='urgencia').length;
@@ -464,7 +465,7 @@ function renderRel(){const de=$('#pDe').value||'0000-01-01',ate=$('#pAte').value
   const waits=El.filter(p=>p.inclusao).map(p=>days(p.inclusao,p.cirurgia.data)).sort((a,b)=>a-b);
   const mean=waits.length?Math.round(waits.reduce((a,b)=>a+b,0)/waits.length):null;
   const med=waits.length?waits[Math.floor(waits.length/2)]:null;
-  const H=DB.flatMap(p=>p.hist.map(h=>({...h,esp:p.esp}))).filter(h=>h.data>=de&&h.data<=ate);
+  const H=DB.filter(p=>p.status!=='excluido').flatMap(p=>p.hist.map(h=>({...h,esp:p.esp}))).filter(h=>h.data>=de&&h.data<=ate);
   const canc=H.filter(h=>h.tipo==='cancelamento').length,reag=H.filter(h=>h.tipo==='reagendamento').length;
   const cntW=fila.map(p=>days(p.inclusao,TODAY));
   $('#kpis').innerHTML=[
@@ -477,19 +478,20 @@ function renderRel(){const de=$('#pDe').value||'0000-01-01',ate=$('#pAte').value
   const count=(arr,f)=>{const m={};arr.forEach(x=>{const k=f(x);m[k]=(m[k]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1])};
   const procTop=count(R,p=>p.cirurgia.proc).slice(0,8);
   const subFila=count(fila,p=>p.sub||'Sem subclassificação').map(([k,v])=>[k,v,fila.find(p=>(p.sub||'Sem subclassificação')===k).esp]);
-  const motivos=count(H.filter(h=>h.motivo),h=>h.motivo);
+  const motivos=count(H.filter(h=>h.motivo&&(h.tipo==='cancelamento'||h.tipo==='reagendamento')&&!String(h.motivo).startsWith('Retirado')),h=>h.motivo);
   // monthly
   const months=[];{let d=parse(de.slice(0,7)+'-01');const end=parse(ate.slice(0,7)+'-01');let guard=0;while(d<=end&&guard++<36){months.push(d.getFullYear()+'-'+pad(d.getMonth()+1));d.setMonth(d.getMonth()+1)}}
   const mn=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
   const mRows=months.map(m=>{const r=R.filter(p=>p.cirurgia.data.startsWith(m));return [mn[+m.slice(5)-1]+'/'+m.slice(2,4),r.filter(p=>p.tipo==='eletiva').length,r.filter(p=>p.tipo==='urgencia').length]});
   const mMax=Math.max(1,...mRows.map(r=>r[1]+r[2]));
   const monthly=mRows.length?mRows.map(r=>`<div class="hbar"><span class="t mono">${r[0]}</span><span class="track" style="display:flex"><span class="fill" style="width:${r[1]/mMax*100}%;border-radius:5px 0 0 5px"></span><span class="fill urg" style="width:${r[2]/mMax*100}%;border-radius:0 5px 5px 0"></span></span><span class="n">${r[1]+r[2]}</span></div>`).join('')+`<p class="hint" style="margin:8px 0 0"><i class="dot" style="background:var(--accent)"></i> eletivas &nbsp; <i class="dot" style="background:var(--crit)"></i> urgência/emergência</p>`:'';
+  const locR=count(Ur,p=>p.local||'Local não informado');
   const espR=[['Urologia CDA',R.filter(p=>p.esp==='URO').length,'URO'],['Gastro CDC',R.filter(p=>p.esp==='CIPE').length,'CIPE']];
   $('#panels').innerHTML=`
     <div class="panel"><h3>Cirurgias por mês</h3>${monthly}</div>
     <div class="panel"><h3>Procedimentos mais frequentes no período</h3>${bars(procTop)}</div>
     <div class="panel"><h3>Fila atual por subclassificação</h3>${bars(subFila)}</div>
-    <div class="panel"><h3>Cirurgias por especialidade no período</h3>${bars(espR)}<h3 style="margin-top:18px">Motivos de cancelamento e reagendamento</h3>${bars(motivos,'urg')}</div>`;
+    <div class="panel"><h3>Cirurgias por especialidade no período</h3>${bars(espR)}<h3 style="margin-top:18px">Urgências por local</h3>${bars(locR,'urg')}<h3 style="margin-top:18px">Motivos de cancelamento e reagendamento</h3>${bars(motivos,'urg')}</div>`;
 }
 
 // ---------- calendário
@@ -535,12 +537,12 @@ const byId=id=>DB.find(p=>p.id===id);
 document.addEventListener('click',e=>{const tr=e.target.closest('tbody tr[data-id], .ev[data-id]');if(tr)detail(tr.dataset.id)});
 document.addEventListener('keydown',e=>{const tr=e.target.closest&&e.target.closest('tbody tr[data-id]');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();detail(tr.dataset.id)}});
 
-const HN={inclusao:'Inclusão na fila',agendamento:'Cirurgia agendada',reagendamento:'Reagendamento',cancelamento:'Cancelamento da programação',realizada:'Cirurgia realizada',edicao:'Cadastro editado'};
+const HN={exclusao:'Registro excluído',inclusao:'Inclusão na fila',agendamento:'Cirurgia agendada',reagendamento:'Reagendamento',cancelamento:'Cancelamento da programação',realizada:'Cirurgia realizada',edicao:'Cadastro editado'};
 function detail(id){const p=byId(id);const fila=p.status==='fila';
   const facts=[['Nome',`<strong>${esc(p.nome||'—')}</strong>`],['HC',`<span class="mono">${esc(p.hc)}</span>`],['Nascimento',`<span class="mono">${fd(p.nasc)}</span>`],[fila?'Idade':'Idade na cirurgia',ageL(ageM(p.nasc,fila?TODAY:p.cirurgia.data))],['Especialidade',`<span class="chip ${p.esp}">${ESPN[p.esp]}</span>`],['Subclassificação',esc(p.sub||'—')],
     ['Inclusão na fila',`<span class="mono">${fd(p.inclusao)}</span>`]];
   if(fila)facts.push(['Prioridade',p.prioridade?`<span class="chip ${p.prioridade==='alta'?'pa':'pm'}">▲ ${PRION[p.prioridade]}</span>`:'Normal'],['Tempo de espera',`<strong class="mono">${waitL(days(p.inclusao,TODAY))}</strong>`],['Previsão cirúrgica',`<span class="mono">${fd(p.previsao)}</span>`],['Retorno de segurança',`<span class="mono">${fd(p.retorno)}</span>`]);
-  else facts.push(['Data da cirurgia',`<strong class="mono">${fd(p.cirurgia.data)}</strong>`],['Tipo',p.tipo==='urgencia'?'<span class="chip urg">Urgência/emergência</span>':'<span class="chip ok">Eletiva</span>'],['Espera total',p.inclusao?`<span class="mono">${waitL(days(p.inclusao,p.cirurgia.data))}</span>`:'—']);
+  else facts.push(['Data da cirurgia',`<strong class="mono">${fd(p.cirurgia.data)}</strong>`],['Tipo',p.tipo==='urgencia'?urgChip(p):'<span class="chip ok">Eletiva</span>'],['Espera total',p.inclusao?`<span class="mono">${waitL(days(p.inclusao,p.cirurgia.data))}</span>`:'—']);
   const tl=[...p.hist].sort((a,b)=>b.data.localeCompare(a.data)).map(h=>`<li class="${h.tipo}"><div class="when">${fd(h.data)}</div><div class="what">${HN[h.tipo]}</div>
     ${h.texto?`<div>${esc(h.texto)}</div>`:''}${h.motivo?`<div>Motivo: ${esc(h.motivo)}</div>`:''}
     ${h.tipo==='reagendamento'?`<div class="hint">Data anterior ${fd(h.de)} → nova data ${fd(h.para)}</div>`:''}${h.tipo==='agendamento'?`<div class="hint">Data da cirurgia: ${fd(h.para)}</div>`:''}${h.tipo==='cancelamento'&&h.de?`<div class="hint">Data cancelada: ${fd(h.de)}</div>`:''}
@@ -556,10 +558,11 @@ function detail(id){const p=byId(id);const fila=p.status==='fila';
       ${fila?`<button class="btn ok" data-a="realizada">Cirurgia realizada</button><button class="btn" data-a="reagendar">${p.previsao?'Reagendar':'Agendar data'}</button><button class="btn danger" data-a="cancelar">Cancelar programação</button>`:''}
       <button class="btn" data-a="editar">Editar cadastro</button>
       ${fila?`<button class="btn danger" data-a="remover">Retirar da fila</button>`:''}
+      <button class="btn danger" data-a="excluir">Excluir registro</button>
     </div>
     <div><div class="lbl" style="margin-bottom:10px">Histórico</div><ul class="timeline">${tl}</ul></div>`,
     `${p.nome?esc(p.nome)+' · ':''}HC ${esc(p.hc)} · ${fila?'na fila de espera':'cirurgia realizada'}`);
-  dlg.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>({realizada:()=>formRealizada(p),reagendar:()=>formOcorr(p,'reagendamento'),cancelar:()=>formOcorr(p,'cancelamento'),editar:()=>formPac(p.status==='realizada'&&p.tipo==='urgencia'?'urgencia':'editar',p),remover:()=>formRemover(p)})[b.dataset.a]());
+  dlg.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>({realizada:()=>formRealizada(p),reagendar:()=>formOcorr(p,'reagendamento'),cancelar:()=>formOcorr(p,'cancelamento'),editar:()=>formPac(p.status==='realizada'&&p.tipo==='urgencia'?'urgencia':'editar',p),remover:()=>formRemover(p),excluir:()=>formExcluir(p)})[b.dataset.a]());
 }
 
 function subOptions(esp){return SUBS[esp].map(s=>`<option value="${esc(s)}">`).join('')}
@@ -575,7 +578,10 @@ function formPac(mode,p){p=p||{};const urg=mode==='urgencia';const isNew=!p.id;
       <label><input type="radio" name="f_esp" value="CIPE" ${esp==='CIPE'?'checked':''}><i class="dot CIPE"></i>Gastro CDC</label></div></div>
     <div class="field"><label for="f_sub">Subclassificação</label><input id="f_sub" list="dl_sub" value="${esc(p.sub||'')}" placeholder="Escolha ou digite uma nova"><datalist id="dl_sub">${subOptions(esp)}</datalist></div>
     <div class="field"><label for="f_proc">${urg?'Procedimento realizado':'Procedimento indicado'}</label><input id="f_proc" required value="${esc(urg?(p.cirurgia?.proc||''):(p.proc||''))}"></div>
-    ${urg?`<div class="field"><label for="f_cd">Data da cirurgia</label><input id="f_cd" type="date" required max="${TODAY}" value="${esc(p.cirurgia?.data||TODAY)}"></div>`:
+    ${urg?`<div class="field"><label for="f_cd">Data da cirurgia</label><input id="f_cd" type="date" required max="${TODAY}" value="${esc(p.cirurgia?.data||TODAY)}"></div>
+      <div class="field"><label>Local da cirurgia</label><div class="radios">
+        <label><input type="radio" name="f_local" value="HC" ${(p.local||'HC')==='HC'?'checked':''}>HC</label>
+        <label><input type="radio" name="f_local" value="CAISM" ${p.local==='CAISM'?'checked':''}>CAISM</label></div></div>`:
      real?`<div class="field"><label for="f_inc">Inclusão na fila</label><input id="f_inc" type="date" value="${esc(p.inclusao||'')}"></div>
        <div class="field"><label for="f_cd">Data da cirurgia</label><input id="f_cd" type="date" required max="${TODAY}" value="${esc(p.cirurgia.data)}"></div>
        <div class="field full"><label for="f_cproc">Procedimento realizado</label><input id="f_cproc" required value="${esc(p.cirurgia.proc)}"></div>`:
@@ -601,13 +607,14 @@ function formPac(mode,p){p=p||{};const urg=mode==='urgencia';const isNew=!p.id;
     if(errs.length){const el=$('#f_err');el.hidden=false;el.textContent='Para salvar, '+errs.join(', ')+'.';return}
     const espv=f.querySelector('[name=f_esp]:checked').value;
     const prio=(f.querySelector('[name=f_prio]:checked')||{}).value||'';
+    const loc=(f.querySelector('[name=f_local]:checked')||{}).value||'';
     if(isNew){const n={id:uid(),hc,nome:g('f_nome'),nasc:g('f_nasc'),esp:espv,sub:g('f_sub'),obs:g('f_obs'),previsao:'',retorno:'',hist:[]};
-      if(urg){Object.assign(n,{proc:g('f_proc'),inclusao:'',status:'realizada',tipo:'urgencia',cirurgia:{data:g('f_cd'),proc:g('f_proc'),obs:''}});n.hist.push({hid:uid(),data:g('f_cd'),tipo:'realizada',texto:'Cirurgia de urgência/emergência: '+g('f_proc')})}
+      if(urg){Object.assign(n,{proc:g('f_proc'),local:loc,inclusao:'',status:'realizada',tipo:'urgencia',cirurgia:{data:g('f_cd'),proc:g('f_proc'),obs:''}});n.hist.push({hid:uid(),data:g('f_cd'),tipo:'realizada',texto:'Cirurgia de urgência/emergência'+(loc?' ('+loc+')':'')+': '+g('f_proc')})}
       else{Object.assign(n,{prioridade:prio,proc:g('f_proc'),inclusao:g('f_inc'),previsao:g('f_prev'),retorno:g('f_ret'),status:'fila',tipo:'eletiva',cirurgia:null});n.hist.push({hid:uid(),data:g('f_inc'),tipo:'inclusao',texto:'Incluído na fila: '+g('f_proc')})}
       DB.push(n);persist(n);dlg.close();render();toast(urg?'Cirurgia de urgência registrada':'Paciente incluído na fila');return}
     const ch=[];const set=(k,v,l)=>{if((p[k]||'')!==v){ch.push(l);p[k]=v}};
     set('nome',g('f_nome'),'nome');set('hc',hc,'HC');set('nasc',g('f_nasc'),'nascimento');set('esp',espv,'especialidade');set('sub',g('f_sub'),'subclassificação');set('obs',g('f_obs'),'observações');
-    if(urg){if(p.cirurgia.proc!==g('f_proc')||p.cirurgia.data!==g('f_cd'))ch.push('dados da cirurgia');p.cirurgia.proc=g('f_proc');p.proc=g('f_proc');p.cirurgia.data=g('f_cd')}
+    if(urg){set('local',loc,'local');if(p.cirurgia.proc!==g('f_proc')||p.cirurgia.data!==g('f_cd'))ch.push('dados da cirurgia');p.cirurgia.proc=g('f_proc');p.proc=g('f_proc');p.cirurgia.data=g('f_cd')}
     else if(real){set('inclusao',g('f_inc'),'inclusão');if(p.cirurgia.proc!==g('f_cproc')||p.cirurgia.data!==g('f_cd'))ch.push('dados da cirurgia');p.cirurgia.proc=g('f_cproc');p.cirurgia.data=g('f_cd');set('proc',g('f_proc'),'procedimento indicado')}
     else{set('proc',g('f_proc'),'procedimento');set('prioridade',prio,'prioridade');set('inclusao',g('f_inc'),'inclusão');set('retorno',g('f_ret'),'retorno de segurança')}
     if(ch.length)p.hist.push({hid:uid(),data:TODAY,tipo:'edicao',texto:'Alterado: '+ch.join(', ')});
@@ -654,6 +661,25 @@ function formRealizada(p){open('Registrar cirurgia realizada',`
     p.hist.push({hid:uid(),data:p.cirurgia.data,tipo:'realizada',texto:'Cirurgia realizada: '+p.cirurgia.proc});persist(p);render();dlg.close();toast('Paciente movido para cirurgias realizadas')};
 }
 
+function formExcluir(p){const real=p.status==='realizada';
+  open('Excluir registro',`
+  <p style="margin:0">O registro de <b>${esc(p.nome||'HC '+p.hc)}</b> (${esc(real?p.cirurgia.proc:p.proc)}) vai sair de todas as listas, do calendário, dos relatórios e do Google Agenda.</p>
+  <p class="hint" style="margin:0">Use para cadastros de teste, duplicados ou feitos por engano. ${real?'':'Se o paciente só não vai mais operar, prefira "Retirar da fila".'} Por segurança, a linha continua na planilha, marcada como excluída.</p>
+  <form id="fe" class="formgrid" novalidate>
+    <div class="field full"><label for="e_mot">Motivo</label><select id="e_mot" required><option value="">Selecione…</option>
+      <option>Cadastro de teste / demonstração</option><option>Cadastro duplicado</option><option>Cadastrado por engano</option><option>Outro</option></select></div>
+    <div class="field full"><label for="e_obs">Observações</label><textarea id="e_obs"></textarea></div>
+    <p class="err full" id="e_err" hidden></p>
+    <div class="actions full"><button type="button" class="btn" id="e_back">Voltar</button><button class="btn danger" id="e_ok">Excluir registro</button></div>
+  </form>`,`HC ${esc(p.hc)}`);
+  $('#e_back').onclick=()=>detail(p.id);
+  $('#fe').onsubmit=e=>{e.preventDefault();const mot=$('#e_mot').value;
+    if(!mot){$('#e_err').hidden=false;$('#e_err').textContent='Escolha o motivo da exclusão.';return}
+    const b=$('#e_ok');if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar exclusão';$('#e_err').hidden=false;$('#e_err').textContent='Clique de novo para confirmar.';return}
+    p.status='excluido';p.hist.push({hid:uid(),data:TODAY,tipo:'exclusao',motivo:mot,obs:$('#e_obs').value.trim()});
+    persist(p);render();dlg.close();toast('Registro excluído')};
+}
+
 function formRemover(p){open('Retirar da fila sem cirurgia',`
   <p style="margin:0">Use quando o paciente não for mais operar (alta, desistência, operado em outro serviço). O registro e o histórico são mantidos na base.</p>
   <form id="fx" class="formgrid" novalidate>${motivoField().replace('Selecione…','Selecione…')}
@@ -672,7 +698,7 @@ $('#btnUrg').onclick=()=>formPac('urgencia');
 // copy CSV (TSV for pasting in sheets)
 document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{
   let rows;if(b.dataset.copy==='fila')rows=[['Nome','HC','Prioridade','Nascimento','Idade','Especialidade','Subclassificação','Procedimento','Inclusão','Espera (dias)','Previsão','Retorno de segurança','Observações'],...queue().map(p=>[p.nome,p.hc,PRION[p.prioridade||''],fd(p.nasc),ageL(ageM(p.nasc)),ESPN[p.esp],p.sub,p.proc,fd(p.inclusao),days(p.inclusao,TODAY),fd(p.previsao),fd(p.retorno),p.obs])];
-  else rows=[['Data da cirurgia','Nome','HC','Especialidade','Subclassificação','Procedimento realizado','Tipo','Inclusão','Espera (dias)'],...realList().map(p=>[fd(p.cirurgia.data),p.nome,p.hc,ESPN[p.esp],p.sub,p.cirurgia.proc,p.tipo==='urgencia'?'Urgência/emergência':'Eletiva',fd(p.inclusao),p.inclusao?days(p.inclusao,p.cirurgia.data):''])];
+  else rows=[['Data da cirurgia','Nome','HC','Especialidade','Subclassificação','Procedimento realizado','Tipo','Local','Inclusão','Espera (dias)'],...realList().map(p=>[fd(p.cirurgia.data),p.nome,p.hc,ESPN[p.esp],p.sub,p.cirurgia.proc,p.tipo==='urgencia'?'Urgência/emergência':'Eletiva',p.tipo==='urgencia'?(p.local||''):'',fd(p.inclusao),p.inclusao?days(p.inclusao,p.cirurgia.data):''])];
   const txt=rows.map(r=>r.map(c=>String(c??'').replace(/[\t\n]/g,' ')).join('\t')).join('\n');
   navigator.clipboard.writeText(txt).then(()=>toast('Lista copiada. Cole na planilha.'),()=>{open('Copiar lista',`<p class="hint" style="margin:0">Selecione o texto abaixo e copie.</p><textarea style="min-height:240px" class="mono" readonly>${esc(txt)}</textarea>`);dlg.querySelector('textarea').select()})});
 
